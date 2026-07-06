@@ -11,6 +11,13 @@ def _nearest(s: pd.Series, d: dt.date) -> float:
     return float(cands.iloc[-1]) if not cands.empty else float("nan")
 
 
+def _exact(s: pd.Series, d: dt.date) -> float:
+    if d not in s.index:
+        return float("nan")
+    v = s.loc[d]
+    return float("nan") if pd.isna(v) else float(v)
+
+
 def _ytd_val(s: pd.Series, ytd0: dt.date) -> float:
     year_data = s[[d for d in s.index if d.year == ytd0.year]]
     cands = year_data[year_data.index <= ytd0]
@@ -32,13 +39,16 @@ def diff(curr: float, base: float) -> float:
 
 
 def metrics_series(s: pd.Series, dp: DatePack, use_diff: bool) -> dict:
+    # 현재가 표시는 asof 당일 값이 실제로 존재하는지만 본다 (휴장/미수신 판별용).
+    t0_disp = _exact(s, dp.asof)
+    # 등락 계산은 asof 당일 값이 없어도 건너뛰지 않고, 가장 최근 이전 날짜 값을 기준으로 삼는다.
     t0    = _nearest(s, dp.asof)
     tprev = _nearest(s, dp.prev)
     tm    = _nearest(s, dp.mprev)
     ty    = _ytd_val(s, dp.ytd0)
     fn    = diff if use_diff else pct
     return {
-        "T0":  None if math.isnan(t0) else t0,
+        "T0":  None if math.isnan(t0_disp) else t0_disp,
         "1D":  None if math.isnan(t0) else fn(t0, tprev),
         "1M":  None if math.isnan(t0) else fn(t0, tm),
         "YTD": None if math.isnan(t0) else fn(t0, ty),
@@ -46,12 +56,13 @@ def metrics_series(s: pd.Series, dp: DatePack, use_diff: bool) -> dict:
 
 
 def metrics_bond(bs: BondSeries, dp: DatePack) -> dict:
+    t0_disp = _exact(bs.today, dp.asof)
     t0    = bs.value(dp.asof)
     tprev = bs.value_prev(dp.asof)
     tm    = _nearest(bs.today, dp.mprev)
     ty    = _ytd_val(bs.today, dp.ytd0)
     return {
-        "T0":  None if math.isnan(t0) else t0,
+        "T0":  None if math.isnan(t0_disp) else t0_disp,
         "1D":  None if math.isnan(t0) else diff(t0, tprev),
         "1M":  None if math.isnan(t0) else diff(t0, tm),
         "YTD": None if math.isnan(t0) else diff(t0, ty),
