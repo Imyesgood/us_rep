@@ -13,7 +13,7 @@ def _nan(v) -> bool:
     except: return True
 
 def fmt_t0(v, fmt: str) -> str:
-    if _nan(v): return "—"
+    if _nan(v): return "휴장/데이터 미수신"
     f = float(v)
     return {"rate_kr": f"{f:.2f}", "rate_us": f"{f:.4f}",
             "price": f"{f:.3f}", "index": f"{f:,.2f}", "fx": f"{f:,.3f}"}.get(fmt, f"{f:.3f}")
@@ -67,7 +67,7 @@ def build_placeholders(asof_str: str, gap: int,
 
         t0_str = fmt_t0(m["T0"], cfg.fmt)
         result[f"{item}|T0"]     = t0_str
-        result[f"CLS|{item}|T0"] = "v" if t0_str != "—" else "fl"
+        result[f"CLS|{item}|T0"] = "fl" if _nan(m["T0"]) else "v"
         for col in ["1D", "1M", "YTD"]:
             val_str, cls = fmt_diff(m[col], cfg.diff_fmt)
             result[f"{item}|{col}"]     = val_str
